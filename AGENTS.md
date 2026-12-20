@@ -23,6 +23,7 @@ cargo check --workspace
 cargo test --workspace            # 14 host-тестов
 cargo tauri build --debug --no-bundle
 cargo tauri build --no-bundle     # release EXE: target\release\neun_radio.exe
+cargo tauri build                 # NSIS + MSI: target\release\bundle\
 ```
 
 Перед сборкой закройте запущенные `neun_radio.exe` и `trunk serve`; Trunk пишет
@@ -89,6 +90,7 @@ EU (AAC), Christmas Hits NL (зависает → timeout), пауза → ти�
 
 После значимых изменений обновляйте `README.md` и `docs/HANDOFF.md`, добавляйте
 новые факты проверки, а не предположения. Не коммитьте `target`, `dist`,
-`.cache`, `reports/`; финальные скриншоты для документации — в `docs/assets/`.
-git-репозиторий пока не инициализирован. Временные диагностические скрипты
-удаляйте. Итоговый EXE для пользователя — `target\release\neun_radio.exe`.
+`.cache`, `reports/`, `releases/`; финальные скриншоты для документации — в
+`docs/assets/`. Git-репозиторий: `Nointoter/neun_radio`, ветка `main`; релизы
+публикуются тегами `vX.Y.Z` и GitHub Releases. Временные диагностические
+скрипты удаляйте. Итоговый EXE для пользователя — `target\release\neun_radio.exe`.

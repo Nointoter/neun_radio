@@ -6,6 +6,11 @@
 
 ![neunRadio: Heart 80s в эфире](docs/assets/screenshot-dark.png)
 
+**Скачать:** [neunRadio 0.1.0 для Windows x64](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0)
+([заметки о выпуске](docs/releases/v0.1.0.md)). В релизе — установщики NSIS и
+MSI, portable-архив и SHA-256. Установщики не подписаны: SmartScreen может
+показать предупреждение.
+
 ## Что умеет
 
 - **Обзор.** Статистика каталога, 15 трендов, 12 стран с раскрытием до всех
@@ -39,16 +44,23 @@ cd E:\neun\neun_radio
 cargo tauri dev
 ```
 
-Готовая release-сборка без установщика:
+Готовая release-сборка:
 
 ```powershell
 cargo tauri build --no-bundle
 .\target\release\neun_radio.exe
 ```
 
-Debug-вариант для отладки: `cargo tauri build --debug --no-bundle`, результат —
-`target\debug\neun_radio.exe`. Установщик в этой версии не собирался: проект
-проверен как самостоятельный EXE.
+Установщики NSIS и MSI:
+
+```powershell
+cargo tauri build
+```
+
+Результат — `target\release\bundle\nsis\neunRadio_0.1.0_x64-setup.exe` и
+`target\release\bundle\msi\neunRadio_0.1.0_x64_en-US.msi`. Debug-вариант для
+отладки: `cargo tauri build --debug --no-bundle`, результат —
+`target\debug\neun_radio.exe`.
 
 Для быстрой разработки только фронтенда: `trunk serve --port 1422` и открыть
 `http://127.0.0.1:1422/`. В обычном браузере нет Rust-ретранслятора, поэтому
