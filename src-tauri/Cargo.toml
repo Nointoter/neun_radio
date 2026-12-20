@@ -1,0 +1,18 @@
+[package]
+name = "neun_radio"
+version = "0.1.0"
+description = "neunRadio — world radio, Tauri + Leptos"
+authors = ["you"]
+edition = "2024"
+
+[lib]
+name = "neun_radio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+reqwest = { version = "0.13", features = ["stream"] }
+tokio = { version = "1", features = ["io-util", "net", "time"] }

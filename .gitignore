@@ -1,0 +1,77 @@
+# neunRadio — что не коммитим.
+# Исходники, конфигурации, Cargo.lock, иконки и документация должны попадать
+# в репозиторий. Финальные скриншоты для документации лежат в docs/assets/.
+
+# --- Rust / Cargo -----------------------------------------------------------
+# Корневой target и старый отдельный target в src-tauri (workspace собирает
+# всё в корневой target, но второй каталог мог остаться от ранних сборок).
+/target/
+/src-tauri/target/
+**/*.rs.bk
+
+# --- Trunk / фронтенд -------------------------------------------------------
+/dist/
+/.cache/
+
+# --- Tauri: сгенерированное -------------------------------------------------
+/src-tauri/gen/schemas/
+/src-tauri/gen/android/.gradle/
+/src-tauri/gen/android/build/
+/src-tauri/gen/android/app/build/
+/src-tauri/gen/android/local.properties
+/src-tauri/gen/android/key.properties
+*.apk
+*.aab
+
+# --- Node / менеджеры пакетов ----------------------------------------------
+node_modules/
+.pnpm-store/
+.yarn/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Логи и временные файлы -------------------------------------------------
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+coverage/
+lcov.info
+
+# --- Секреты и локальная конфигурация --------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# --- ОС и IDE ---------------------------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.idea/
+.vscode/
+.fleet/
+.history/
+*.iml
+*.suo
+*.user
+
+# --- reports/ ---------------------------------------------------------------
+# Каталог целиком локальный: отчёты и скриншоты CDP-прогонов, логи сборок и
+# временные снимки. В git его не добавляем; для README используется docs/assets/.
+/reports/

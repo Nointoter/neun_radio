@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c12" />
+    <meta
+      name="description"
+      content="neunRadio — радио всего мира: тысячи станций из каталога Radio Browser."
+    />
+    <title>neunRadio — весь мир на одной волне</title>
+    <script>
+      // Тема до первой отрисовки, чтобы не вспыхивала чужая палитра.
+      (() => {
+        const DARK = '#0b0c12';
+        const LIGHT = '#f4efe7';
+        let theme = 'dark';
+        try {
+          const saved = JSON.parse(localStorage.getItem('neun-radio:settings:v1') || 'null');
+          if (saved && (saved.theme === 'light' || saved.theme === 'dark')) {
+            theme = saved.theme;
+          } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+            theme = 'light';
+          }
+        } catch {
+          // Битые настройки не должны мешать старту.
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'light' ? LIGHT : DARK);
+      })();
+    </script>
+    <link data-trunk rel="css" href="styles.css" />
+    <!-- wasm-opt отключён: поставляемый trunk не понимает новые wasm-инструкции
+         Rust 2024. Размер и скорость даёт release-профиль Cargo.toml. -->
+    <link data-trunk rel="rust" data-wasm-opt="0" />
+  </head>
+  <body></body>
+</html>

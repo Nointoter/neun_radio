@@ -1,0 +1,12 @@
+[build]
+target = "./index.html"
+
+[watch]
+# Логи, скриншоты и android-проект не должны перезапускать сборку.
+ignore = ["./src-tauri", "./.cache", "./target", "./dist", "./reports", "./scripts"]
+
+[serve]
+# 1422: рядом neunSudoku занимает 1421, neun_rplay — 1420.
+port = 1422
+open = false
+autoreload = false
