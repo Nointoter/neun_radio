@@ -17,9 +17,91 @@ const CHUNK_TIMEOUT: Duration = Duration::from_secs(15);
 
 const CORS_HEADERS: &str = "Access-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: *\r\nAccess-Control-Expose-Headers: Content-Type\r\n";
 
+const RADIO_API_BASES: [&str; 3] = [
+    "all.api.radio-browser.info",
+    "de1.api.radio-browser.info",
+    "fi1.api.radio-browser.info",
+];
+const RADIO_API_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(9);
+const RADIO_API_ROUNDS: usize = 2;
+
+fn radio_api_relative(path: &str) -> Result<&str, String> {
+    let relative = path.trim_start_matches('/');
+    if !relative.starts_with("json/")
+        || relative.contains("..")
+        || relative.contains("://")
+        || relative.contains('\\')
+        || relative.contains('#')
+        || relative.chars().any(char::is_control)
+    {
+        return Err("Некорректный путь каталога Radio Browser.".to_string());
+    }
+    Ok(relative)
+}
+
+/// Забирает JSON каталога в нативном HTTP-клиенте. На Android WebView
+/// некоторых прошивок не завершает TLS-рукопожатие с Radio Browser; HTTP
+/// остаётся запасным вариантом только для публичного каталога, не для потока.
+#[tauri::command]
+async fn radio_api_json(path: String) -> Result<String, String> {
+    let relative = radio_api_relative(&path)?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(6))
+        .timeout(RADIO_API_ATTEMPT_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::limited(5))
+        .user_agent("neunRadio/0.1")
+        .build()
+        .map_err(|error| format!("HTTP-клиент каталога: {error}"))?;
+    let mut last_error = String::from("Нет связи с каталогом Radio Browser.");
+
+    for round in 0..RADIO_API_ROUNDS {
+        for base in RADIO_API_BASES {
+            for scheme in ["https", "http"] {
+                let url = format!("{scheme}://{base}/{relative}");
+                let response = match client
+                    .get(&url)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await
+                {
+                    Ok(response) => response,
+                    Err(error) => {
+                        last_error = format!("Нет связи с каталогом Radio Browser: {error}");
+                        continue;
+                    }
+                };
+
+                let status = response.status();
+                if !status.is_success() {
+                    last_error = if status.as_u16() == 429 {
+                        "Каталог перегружен запросами. Попробуйте через минуту.".to_string()
+                    } else {
+                        format!("Каталог Radio Browser ответил ошибкой {status}.")
+                    };
+                    continue;
+                }
+
+                match response.text().await {
+                    Ok(text) if !text.trim().is_empty() => return Ok(text),
+                    Ok(_) => last_error = "Каталог Radio Browser вернул пустой ответ.".to_string(),
+                    Err(error) => {
+                        last_error = format!("Не удалось прочитать ответ каталога: {error}");
+                    }
+                }
+            }
+        }
+        if round + 1 < RADIO_API_ROUNDS {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+        }
+    }
+
+    Err(last_error)
+}
+
 #[tauri::command]
 async fn stream_proxy_url(url: String) -> Result<String, String> {
-    let parsed = reqwest::Url::parse(&url).map_err(|error| format!("Некорректный адрес: {error}"))?;
+    let parsed =
+        reqwest::Url::parse(&url).map_err(|error| format!("Некорректный адрес: {error}"))?;
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("Поддерживаются только HTTP(S)-потоки".to_string());
     }
@@ -132,7 +214,9 @@ async fn serve_connection(
                 if chunk.is_empty() {
                     continue;
                 }
-                stream.write_all(format!("{:X}\r\n", chunk.len()).as_bytes()).await?;
+                stream
+                    .write_all(format!("{:X}\r\n", chunk.len()).as_bytes())
+                    .await?;
                 stream.write_all(&chunk).await?;
                 stream.write_all(b"\r\n").await?;
                 stream.flush().await?;
@@ -202,7 +286,7 @@ async fn write_plain_error(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![stream_proxy_url])
+        .invoke_handler(tauri::generate_handler![stream_proxy_url, radio_api_json])
         .run(tauri::generate_context!())
         .expect("error while running neunRadio");
 }

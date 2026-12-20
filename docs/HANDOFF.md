@@ -30,11 +30,62 @@
   распаковкой (`msiexec /a`): EXE внутри найден. Это не заменяет ручную проверку
   установки на чистой машине и проверку подписи.
 
+## Android
+
+- Сгенерирован `src-tauri/gen/android` (Tauri 2, package `com.neun.radio`,
+  versionName 0.1.0, versionCode 1000, minSdk 24, target/compileSdk 37).
+  В `AndroidManifest.xml` подключён `network_security_config.xml`: cleartext
+  запрещён везде, кроме `127.0.0.1` и `localhost` — только для loopback
+  ретранслятора. APK содержит `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
+- Сборка: `cargo tauri android build --ci --apk --aab` с `NO_COLOR=false`,
+  `GRADLE_OPTS=-Dorg.gradle.daemon=false`, JDK 21, Android SDK platform 37,
+  Rust targets для Android. `gen/android` коммитится; `build`, `.gradle`,
+  `local.properties`, `tauri.settings.gradle`, `keystore.properties`
+  игнорируются.
+- Release-подпись условная: `app/build.gradle.kts` читает
+  `src-tauri/gen/android/keystore.properties` (поля `storeFile`, `keyAlias`,
+  `password`). Без файла получается неподписанный release; секреты в git не
+  входят (`git check-ignore` проверен). JKS: `C:\Users\Nointoter\.tauri\neunRadio\upload-keystore.jks`
+  (RSA 2048, alias `upload`); резервная копия свойств:
+  `C:\Users\Nointoter\.tauri\neunRadio\keystore.properties`. **Ключ и пароль
+  нужно сохранить и забэкапить**: без JKS нельзя выпустить обновление.
+  SHA-256 сертификата: `88:2F:78:54:6C:08:0A:C3:E6:81:EB:AE:60:B2:CC:EE:01:0C:8B:3F:74:EA:9E:0E:0A:C3:50:45:EC:E5:93:B7`.
+- Финальные Android-артефакты (локально в `releases/v0.1.0-android/`):
+  `neunRadio_0.1.0_android-universal.apk` — 42 559 795 байт, SHA-256
+  `0d6ceaf0acc793e7d9f6ab4343c261d67a1b6d3514e522728a152308cb671434`;
+  `neunRadio_0.1.0_android.aab` — 18 709 434 байт, SHA-256
+  `17e69beb0082f5ee7122a501a3b211b588fadb352cb7154e1695380832c2feec`.
+  `apksigner` подтверждает APK Signature Scheme v2 и один сертификат
+  `CN=neunRadio`; `jarsigner` подтверждает AAB. Источники:
+  `src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
+  и `.../bundle/universalRelease/app-universal-release.aab`.
+- **Проверка на realme RMX3472 (Android 14, WebView 159, serial fae628fb)**:
+  release APK установлен (`adb install -r`), запущен, каталог загрузился —
+  статистика 69 793 станции, 235 стран, 633 языка, тренды видны. 101 SMOOTH
+  JAZZ (MP3 192 kbps) показывает «В ЭФИРЕ»; `dumpsys audio` подтверждает
+  `AudioPlaybackConfiguration ... com.neun.radio ... state:started`, AAudio,
+  44,1 кГц, stereo. После паузы активная дорожка исчезает, после возврата
+  создаётся новая (`piid:327`, снова started).
+- **Особенность сети телефона:** Wi‑Fi HUAWEI-Noin: TCP до Radio Browser
+  открывается, но HTTPS-рукопожатие `all/de1/fi1.api.radio-browser.info`
+  зависает и у системного `curl`, и у WebView; HTTP к тому же хосту отвечает
+  200. HTTPS к Google/GitHub работает, с ПК HTTPS Radio Browser — 200.
+  Мобильный интернет на телефоне недоступен (после отключения Wi‑Fi сети нет;
+  Wi‑Fi восстановлен). Поэтому в `src-tauri/src/lib.rs` добавлена команда
+  `radio_api_json`: `src/api.rs` на Android (Tauri + Android UA) вызывает её
+  через `window.__TAURI_INTERNALS__.invoke`, Rust `reqwest` перебирает 3 узла
+  по 2 круга, сначала HTTPS, затем HTTP (таймаут 9 с на попытку). Это обход
+  только для публичного каталога; на десктопе и в веб-сборке путь не изменился,
+  звук и дальше идёт через loopback-ретранслятор и `MediaSource`.
+- Не проверено: загрузка AAB в Google Play и установка из Play; другие
+  устройства/версии Android; полный автоматический flow на Android. Проверка
+  выполнена точечно по обзору, каталогу, одной MP3-станции, паузе/возврату.
+
 ## Ключевые файлы
 
-- `src-tauri/src/lib.rs` — Tauri-команда `stream_proxy_url` и локальный
-  TCP/HTTP-ретранслятор (`reqwest` + `tokio`, loopback, chunked, без ICY,
-  CORS `*`, таймауты 10/15/30 с, редиректы до 8).
+- `src-tauri/src/lib.rs` — Tauri-команды `stream_proxy_url`, `radio_api_json`
+  и локальный TCP/HTTP-ретранслятор (`reqwest` + `tokio`, loopback, chunked,
+  без ICY, CORS `*`, таймауты 10/15/30 с, редиректы до 8).
 - `src/audio_engine.js` — `fetch` → `MediaSource`; выбор MIME по
   `Content-Type`; watchdog 15 с; обрезка буфера старше 20 с каждые 24 чанка;
   `pauseAudio`, `setAudioVolume`; `window.__neunAudioDebug()`;
@@ -89,8 +140,9 @@ Ogg/Vorbis, Ogg/Opus, FLAC. `audio.play()` можно вызывать сраз�
 - CSP в `tauri.conf.json` пока `null`; для следующих релизов стоит ужесточить.
 - Git-репозиторий: <https://github.com/Nointoter/neun_radio>, ветка `main`.
   Не коммитить `target/`, `dist/`, `.cache/`, `reports/`, `releases/`.
-  Релиз 0.1.0 оформлен тегом `v0.1.0` и GitHub Release; заметки —
-  `docs/releases/v0.1.0.md`.
+  Windows-релиз 0.1.0 оформлен тегом `v0.1.0` и GitHub Release; Android —
+  отдельным тегом `v0.1.0-android` и GitHub Release; заметки —
+  `docs/releases/v0.1.0.md` и `docs/releases/v0.1.0-android.md`.
 
 ## Как продолжить проверку
 

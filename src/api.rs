@@ -65,9 +65,10 @@ fn path_tag(tag: &str) -> String {
 #[cfg(target_arch = "wasm32")]
 mod imp {
     use super::*;
-    use gloo_timers::future::TimeoutFuture;
     use gloo_net::http::Request;
+    use gloo_timers::future::TimeoutFuture;
     use std::cell::Cell;
+    use wasm_bindgen::JsCast;
 
     /// Сначала общий балансировщик, затем известные публичные узлы.
     /// Рабочий узел запоминается на время сессии.
@@ -84,7 +85,54 @@ mod imp {
         static BASE_INDEX: Cell<usize> = const { Cell::new(0) };
     }
 
+    fn js_error(error: wasm_bindgen::JsValue) -> String {
+        if let Some(text) = error.as_string() {
+            return text;
+        }
+        if let Ok(error) = error.clone().dyn_into::<js_sys::Error>() {
+            return String::from(error.message());
+        }
+        "неизвестная ошибка".to_string()
+    }
+
+    /// На Android каталог идёт через Rust: системный WebView не всегда
+    /// завершает TLS-рукопожатие с Radio Browser. Десктопный путь не меняем.
+    fn use_native_catalog() -> bool {
+        js_sys::eval(
+            "Boolean(window.__TAURI_INTERNALS__ && \
+             typeof window.__TAURI_INTERNALS__.invoke === 'function' && \
+             /Android/i.test(navigator.userAgent))",
+        )
+        .ok()
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false)
+    }
+
+    async fn native_get_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
+        let quoted =
+            serde_json::to_string(path).map_err(|error| format!("Путь каталога: {error}"))?;
+        let script =
+            format!("window.__TAURI_INTERNALS__.invoke('radio_api_json', {{ path: {quoted} }})");
+        let promise = js_sys::eval(&script)
+            .map_err(|error| format!("Не удалось вызвать каталог: {}", js_error(error)))?;
+        let promise: js_sys::Promise = promise
+            .dyn_into()
+            .map_err(|_| "Tauri не вернул Promise каталога.".to_string())?;
+        let value = wasm_bindgen_futures::JsFuture::from(promise)
+            .await
+            .map_err(|error| format!("Нет связи с каталогом Radio Browser: {}", js_error(error)))?;
+        let text = value
+            .as_string()
+            .ok_or_else(|| "Каталог вернул ответ не в виде JSON-текста.".to_string())?;
+        serde_json::from_str(&text)
+            .map_err(|error| format!("Не удалось разобрать ответ каталога: {error}"))
+    }
+
     async fn get_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
+        if use_native_catalog() {
+            return native_get_json(path).await;
+        }
+
         let start = BASE_INDEX.with(|cell| cell.get());
         let mut last_error = String::from("Нет связи с каталогом Radio Browser.");
 
@@ -138,8 +186,7 @@ mod imp {
     }
 
     pub async fn top_stations() -> Result<Vec<Station>, String> {
-        let list: Vec<Station> =
-            get_json("json/stations/topclick/18?hidebroken=true").await?;
+        let list: Vec<Station> = get_json("json/stations/topclick/18?hidebroken=true").await?;
         Ok(prepare_stations(list))
     }
 

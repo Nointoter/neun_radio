@@ -1,15 +1,16 @@
 # neunRadio
 
-Настольное радио всего мира: **Tauri 2 + Rust + Leptos 0.8 (CSR)** и каталог
+Настольное и мобильное радио всего мира: **Tauri 2 + Rust + Leptos 0.8 (CSR)** и каталог
 [Radio Browser](https://www.radio-browser.info/). Тёмный и светлый интерфейс,
 поиск, страны, жанры, избранное, недавние станции и настоящий звук в WebView2.
 
 ![neunRadio: Heart 80s в эфире](docs/assets/screenshot-dark.png)
 
-**Скачать:** [neunRadio 0.1.0 для Windows x64](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0)
-([заметки о выпуске](docs/releases/v0.1.0.md)). В релизе — установщики NSIS и
-MSI, portable-архив и SHA-256. Установщики не подписаны: SmartScreen может
-показать предупреждение.
+**Скачать:** [Windows x64](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0)
+([заметки](docs/releases/v0.1.0.md)) · [Android APK/AAB](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0-android)
+([заметки](docs/releases/v0.1.0-android.md)). Для Windows — установщики NSIS и
+MSI, portable-архив; для Android — универсальный APK и AAB. Windows-установщики
+не подписаны сертификатом кода: SmartScreen может показать предупреждение.
 
 ## Что умеет
 
@@ -61,6 +62,34 @@ cargo tauri build
 `target\release\bundle\msi\neunRadio_0.1.0_x64_en-US.msi`. Debug-вариант для
 отладки: `cargo tauri build --debug --no-bundle`, результат —
 `target\debug\neun_radio.exe`.
+
+### Android
+
+Требуются JDK 21, Android SDK (platform 37, build-tools, NDK) и Rust targets
+`aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`,
+`x86_64-linux-android`. Проект Android лежит в `src-tauri/gen/android` и
+коммитится в git. Сборка:
+
+```powershell
+cargo tauri android init --ci   # только для первой генерации проекта
+$env:NO_COLOR = 'false'
+$env:GRADLE_OPTS = '-Dorg.gradle.daemon=false'   # чтобы не оставался демон
+cargo tauri android build --ci --apk --aab
+```
+
+Результат: `src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
+и `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`.
+APK содержит arm64-v8a, armeabi-v7a, x86 и x86_64; minSdk 24, target/compileSdk 37.
+
+Release подписывается upload-ключом, если лежит
+`src-tauri/gen/android/keystore.properties` (поля `storeFile`, `keyAlias`,
+`password`). Файл свойств и JKS в git не входят; без них собирается
+неподписанный release. Ключ нужно сохранить и забэкапить: без него нельзя
+выпустить обновление в Google Play. SHA-256 сертификата релиза:
+`88:2F:78:54:6C:08:0A:C3:E6:81:EB:AE:60:B2:CC:EE:01:0C:8B:3F:74:EA:9E:0E:0A:C3:50:45:EC:E5:93:B7`.
+
+APK — для Android 7.0+ (API 24); AAB — для загрузки в Google Play. Подробности
+проверки на устройстве — в `docs/releases/v0.1.0-android.md`.
 
 Для быстрой разработки только фронтенда: `trunk serve --port 1422` и открыть
 `http://127.0.0.1:1422/`. В обычном браузере нет Rust-ретранслятора, поэтому
@@ -160,6 +189,16 @@ JS-исключений 0**. Отчёт и лог сохраняются лок�
 и `reports/flow-run.log`; каталог `reports/` целиком в `.gitignore`. Финальные
 скриншоты для документации — в `docs/assets/`.
 
+Android-ветка проверена на realme RMX3472 (Android 14, WebView 159): release
+APK установлен и запущен, каталог загрузился (69 793 станции, 235 стран, 633
+языка), 101 SMOOTH JAZZ (MP3 192 kbps) показывает «В ЭФИРЕ». `dumpsys audio`
+подтверждает AAudio: 44,1 кГц, stereo, `state:started`; пауза снимает активную
+дорожку, возврат создаёт новую. На этой сети HTTPS Radio Browser не завершал
+TLS-рукопожатие с телефона, поэтому каталог на Android загружается нативной
+командой `radio_api_json` (Rust/reqwest; сначала HTTPS, при недоступности —
+HTTP), а не из WebView. Поток звука по-прежнему идёт через локальный
+ретранслятор.
+
 Скрипты:
 
 - `node scripts/eval.mjs "<JS>"` — выполнить выражение на странице (CDP_PORT и
@@ -197,17 +236,19 @@ src/
   main.rs, app.rs        точка входа Leptos и оболочка
   state.rs               AppState, все действия, статусы и ошибки плеера
   model.rs               станции, кэш, настройки, избранное; host-тесты
-  api.rs                 Radio Browser: balance по узлам, retry, URL
+  api.rs                 Radio Browser: balance по узлам, retry, URL; Android через Rust
   audio.rs               wasm-bindgen мост к audio_engine.js
   audio_engine.js        fetch + MediaSource, watchdog, очистка буфера
   storage.rs             localStorage
   ui/                    discover, search, library, player, nav, icons
 styles.css               тёмная/светлая темы, адаптивность, анимации
-src-tauri/src/lib.rs     команда stream_proxy_url и TCP-ретранслятор
+src-tauri/src/lib.rs     команды stream_proxy_url, radio_api_json и TCP-ретранслятор
+src-tauri/gen/android/   Android-проект: манифест, network security config, Gradle
 scripts/                 CDP-проверки и скриншоты
 reports/                 локальные отчёты, логи и CDP-снимки (не в git)
 docs/assets/             финальные скриншоты для документации
 docs/HANDOFF.md          передача состояния и следующие шаги
+docs/releases/           заметки к релизам
 ```
 
 ## Приватность и данные
