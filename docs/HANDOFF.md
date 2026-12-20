@@ -33,7 +33,8 @@
 ## Android
 
 - Сгенерирован `src-tauri/gen/android` (Tauri 2, package `com.neun.radio`,
-  versionName 0.1.0, versionCode 1000, minSdk 24, target/compileSdk 37).
+  текущая версия 0.1.1, versionCode 1001; первая 0.1.0/1000 была сломана,
+  minSdk 24, target/compileSdk 37).
   В `AndroidManifest.xml` подключён `network_security_config.xml`: cleartext
   запрещён везде, кроме `127.0.0.1` и `localhost` — только для loopback
   ретранслятора. APK содержит `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`.
@@ -50,7 +51,25 @@
   `C:\Users\Nointoter\.tauri\neunRadio\keystore.properties`. **Ключ и пароль
   нужно сохранить и забэкапить**: без JKS нельзя выпустить обновление.
   SHA-256 сертификата: `88:2F:78:54:6C:08:0A:C3:E6:81:EB:AE:60:B2:CC:EE:01:0C:8B:3F:74:EA:9E:0E:0A:C3:50:45:EC:E5:93:B7`.
-- Финальные Android-артефакты (локально в `releases/v0.1.0-android/`):
+- **Исправление краша 0.1.1.** На новом realme RMX5000 (Android 14) 0.1.0
+  падала сразу после запуска с `SIGABRT` и `Abort message: 'Expect
+  rustls-platform-verifier to be initialized'` в `tokio-rt-worker`: там HTTPS
+  доходил до проверки сертификата. В 0.1.1 `MainActivity.onCreate` загружает
+  `neun_radio_lib` и до `super.onCreate()` передаёт `applicationContext` в JNI
+  `initRustlsVerifier` (`src-tauri/src/lib.rs`), который вызывает
+  `rustls_platform_verifier::android::init_with_env`. В зависимости добавлены
+  `jni 0.22` и `rustls-platform-verifier 0.7.1`, в Android Gradle — JVM-модуль
+  `org.rustls:rustls-platform-verifier:0.2.0` и Maven-архив rustls; ProGuard
+  сохраняет `org.rustls.platformverifier.**`. Версия проекта поднята до 0.1.1.
+- Финальные Android-артефакты 0.1.1 (локально в `releases/v0.1.1-android/`):
+  `neunRadio_0.1.1_android-universal.apk` — 42 669 799 байт, SHA-256
+  `2ccaa3dc07e44bcc6faed4b6f030aacc1440d866fa6b343a1acddf2c25987830`;
+  `neunRadio_0.1.1_android.aab` — 18 757 943 байта, SHA-256
+  `a58735a468780af90cfdbaa0886b617370915870120cb3d49e097a3993e1fb03`.
+  `apksigner` подтверждает APK Signature Scheme v2 и тот же сертификат
+  `CN=neunRadio`; `jarsigner` подтверждает AAB. Источники — те же release-файлы
+  в `src-tauri/gen/android/app/build/outputs/`.
+- Архив Android-артефактов 0.1.0 (локально в `releases/v0.1.0-android/`):
   `neunRadio_0.1.0_android-universal.apk` — 42 559 795 байт, SHA-256
   `0d6ceaf0acc793e7d9f6ab4343c261d67a1b6d3514e522728a152308cb671434`;
   `neunRadio_0.1.0_android.aab` — 18 709 434 байт, SHA-256
@@ -59,13 +78,24 @@
   `CN=neunRadio`; `jarsigner` подтверждает AAB. Источники:
   `src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk`
   и `.../bundle/universalRelease/app-universal-release.aab`.
-- **Проверка на realme RMX3472 (Android 14, WebView 159, serial fae628fb)**:
+- **Проверка 0.1.0 на realme RMX3472 (Android 14, WebView 159, serial
+  fae628fb)**:
   release APK установлен (`adb install -r`), запущен, каталог загрузился —
   статистика 69 793 станции, 235 стран, 633 языка, тренды видны. 101 SMOOTH
   JAZZ (MP3 192 kbps) показывает «В ЭФИРЕ»; `dumpsys audio` подтверждает
   `AudioPlaybackConfiguration ... com.neun.radio ... state:started`, AAudio,
   44,1 кГц, stereo. После паузы активная дорожка исчезает, после возврата
   создаётся новая (`piid:327`, снова started).
+- **Проверка 0.1.1 на realme RMX5000 (Android 14, SDK 34, serial
+  7XSOBICUIZJVSGMJ):** APK установлен поверх 0.1.0 (`adb install -r`), после
+  12 секунд запуска процесс жив, crash-буфер пуст. Каталог загрузился: 69 795
+  станций, 235 стран, 630 языков. «Случайная волна» включила Europe 1 (MP3,
+  128 kbps): AAudio 48 кГц, `state:started` (pid 7073). Поиск «Jazz» → 48
+  станций, запуск 101 SMOOTH JAZZ (MP3, 192 kbps) → «В ЭФИРЕ», новая AAudio
+  дорожка 44,1 кГц, `state:started` (`piid:103655`). Пауза → `state:stopped`,
+  возврат → `state:started`; открывались «Поиск» и «Избранное». В release APK
+  проверены JNI-символ `Java_com_neun_radio_MainActivity_initRustlsVerifier` и
+  классы `org.rustls.platformverifier`.
 - **Особенность сети телефона:** Wi‑Fi HUAWEI-Noin: TCP до Radio Browser
   открывается, но HTTPS-рукопожатие `all/de1/fi1.api.radio-browser.info`
   зависает и у системного `curl`, и у WebView; HTTP к тому же хосту отвечает
@@ -77,9 +107,10 @@
   по 2 круга, сначала HTTPS, затем HTTP (таймаут 9 с на попытку). Это обход
   только для публичного каталога; на десктопе и в веб-сборке путь не изменился,
   звук и дальше идёт через loopback-ретранслятор и `MediaSource`.
-- Не проверено: загрузка AAB в Google Play и установка из Play; другие
-  устройства/версии Android; полный автоматический flow на Android. Проверка
-  выполнена точечно по обзору, каталогу, одной MP3-станции, паузе/возврату.
+- Не проверено: загрузка AAB в Google Play и установка из Play; 0.1.1 на
+  RMX3472 и других устройствах; полный автоматический flow на Android.
+  Проверка выполнена точечно по обзору, поиску, случайной волне, двум
+  MP3-станциям и паузе/возврату.
 
 ## Ключевые файлы
 
@@ -141,8 +172,9 @@ Ogg/Vorbis, Ogg/Opus, FLAC. `audio.play()` можно вызывать сраз�
 - Git-репозиторий: <https://github.com/Nointoter/neun_radio>, ветка `main`.
   Не коммитить `target/`, `dist/`, `.cache/`, `reports/`, `releases/`.
   Windows-релиз 0.1.0 оформлен тегом `v0.1.0` и GitHub Release; Android —
-  отдельным тегом `v0.1.0-android` и GitHub Release; заметки —
-  `docs/releases/v0.1.0.md` и `docs/releases/v0.1.0-android.md`.
+  тегами `v0.1.0-android` (архив) и `v0.1.1-android` (исправление) с
+  GitHub Releases; заметки — `docs/releases/v0.1.0.md`,
+  `v0.1.0-android.md` и `v0.1.1-android.md`.
 
 ## Как продолжить проверку
 

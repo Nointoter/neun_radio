@@ -1,6 +1,6 @@
 [package]
 name = "neun_radio"
-version = "0.1.0"
+version = "0.1.1"
 description = "neunRadio — world radio, Tauri + Leptos"
 authors = ["you"]
 edition = "2024"
@@ -16,3 +16,9 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 reqwest = { version = "0.13", features = ["stream"] }
 tokio = { version = "1", features = ["io-util", "net", "time"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# reqwest проверяет сертификаты через системное хранилище Android. Для этого
+# rustls-platform-verifier нужен контекст приложения и JNI-метод инициализации.
+jni = { version = "0.22", default-features = false }
+rustls-platform-verifier = "0.7.1"

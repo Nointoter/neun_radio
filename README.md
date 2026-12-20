@@ -7,8 +7,8 @@
 ![neunRadio: Heart 80s в эфире](docs/assets/screenshot-dark.png)
 
 **Скачать:** [Windows x64](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0)
-([заметки](docs/releases/v0.1.0.md)) · [Android APK/AAB](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.0-android)
-([заметки](docs/releases/v0.1.0-android.md)). Для Windows — установщики NSIS и
+([заметки](docs/releases/v0.1.0.md)) · [Android APK/AAB](https://github.com/Nointoter/neun_radio/releases/tag/v0.1.1-android)
+([заметки](docs/releases/v0.1.1-android.md)). Для Windows — установщики NSIS и
 MSI, portable-архив; для Android — универсальный APK и AAB. Windows-установщики
 не подписаны сертификатом кода: SmartScreen может показать предупреждение.
 
@@ -58,8 +58,8 @@ cargo tauri build --no-bundle
 cargo tauri build
 ```
 
-Результат — `target\release\bundle\nsis\neunRadio_0.1.0_x64-setup.exe` и
-`target\release\bundle\msi\neunRadio_0.1.0_x64_en-US.msi`. Debug-вариант для
+Результат — `target\release\bundle\nsis\neunRadio_0.1.1_x64-setup.exe` и
+`target\release\bundle\msi\neunRadio_0.1.1_x64_en-US.msi`. Debug-вариант для
 отладки: `cargo tauri build --debug --no-bundle`, результат —
 `target\debug\neun_radio.exe`.
 
@@ -89,7 +89,15 @@ Release подписывается upload-ключом, если лежит
 `88:2F:78:54:6C:08:0A:C3:E6:81:EB:AE:60:B2:CC:EE:01:0C:8B:3F:74:EA:9E:0E:0A:C3:50:45:EC:E5:93:B7`.
 
 APK — для Android 7.0+ (API 24); AAB — для загрузки в Google Play. Подробности
-проверки на устройстве — в `docs/releases/v0.1.0-android.md`.
+проверки на устройстве — в `docs/releases/v0.1.1-android.md`.
+
+В Android-сборке 0.1.1 верификатор TLS инициализируется явно:
+`MainActivity.onCreate` загружает `neun_radio_lib` и до `super.onCreate()`
+передаёт `applicationContext` в JNI-функцию `initRustlsVerifier`. Это
+инициализирует `rustls-platform-verifier` (JVM-модуль
+`org.rustls:rustls-platform-verifier:0.2.0`) до первого HTTPS-запроса; без
+этого `reqwest` падал с `Expect rustls-platform-verifier to be initialized`.
+Правило ProGuard сохраняет классы верификатора.
 
 Для быстрой разработки только фронтенда: `trunk serve --port 1422` и открыть
 `http://127.0.0.1:1422/`. В обычном браузере нет Rust-ретранслятора, поэтому
@@ -189,7 +197,7 @@ JS-исключений 0**. Отчёт и лог сохраняются лок�
 и `reports/flow-run.log`; каталог `reports/` целиком в `.gitignore`. Финальные
 скриншоты для документации — в `docs/assets/`.
 
-Android-ветка проверена на realme RMX3472 (Android 14, WebView 159): release
+Android-ветка 0.1.0 проверена на realme RMX3472 (Android 14, WebView 159): release
 APK установлен и запущен, каталог загрузился (69 793 станции, 235 стран, 633
 языка), 101 SMOOTH JAZZ (MP3 192 kbps) показывает «В ЭФИРЕ». `dumpsys audio`
 подтверждает AAudio: 44,1 кГц, stereo, `state:started`; пауза снимает активную
@@ -198,6 +206,13 @@ TLS-рукопожатие с телефона, поэтому каталог н
 командой `radio_api_json` (Rust/reqwest; сначала HTTPS, при недоступности —
 HTTP), а не из WebView. Поток звука по-прежнему идёт через локальный
 ретранслятор.
+
+Версия 0.1.1 проверена на realme RMX5000 (Android 14): APK установлен поверх
+0.1.0, приложение не падает, каталог загрузился (69 795 станций, 235 стран,
+630 языков). «Случайная волна» включила Europe 1, поиск «Jazz» показал 48
+станций, 101 SMOOTH JAZZ (MP3 192 kbps) зазвучала. `dumpsys audio`
+подтверждает AAudio `state:started` (48 и 44,1 кГц); пауза переводит дорожку в
+`state:stopped`, возврат — снова в `state:started`; crash-буфер пуст.
 
 Скрипты:
 

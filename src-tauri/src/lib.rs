@@ -10,6 +10,28 @@ use reqwest::header::{ACCEPT_ENCODING, CONTENT_TYPE};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+/// JNI-мостик из `MainActivity.onCreate`: передаёт системный Context в
+/// rustls-platform-verifier до первых HTTPS-запросов reqwest. Без этого
+/// проверка сертификата на Android паникует с сообщением об инициализации.
+#[cfg(target_os = "android")]
+mod android_tls {
+    use jni::EnvUnowned;
+    use jni::errors::ThrowRuntimeExAndDefault;
+    use jni::jni_mangle;
+    use jni::objects::{JClass, JObject};
+
+    #[jni_mangle("com.neun.radio.MainActivity")]
+    pub fn init_rustls_verifier<'caller>(
+        mut unowned_env: EnvUnowned<'caller>,
+        _class: JClass<'caller>,
+        context: JObject<'caller>,
+    ) {
+        unowned_env
+            .with_env(|env| rustls_platform_verifier::android::init_with_env(env, context))
+            .resolve::<ThrowRuntimeExAndDefault>();
+    }
+}
+
 const REQUEST_LIMIT: usize = 16 * 1024;
 const ACCEPT_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);

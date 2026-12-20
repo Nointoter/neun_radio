@@ -13,6 +13,11 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // JVM-компонент rustls-platform-verifier для https-запросов из Rust.
+        // Версия должна совпадать с rustls-platform-verifier-android в Cargo.lock.
+        maven {
+            url = uri("https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/")
+        }
     }
 }
 
